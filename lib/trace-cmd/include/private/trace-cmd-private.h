@@ -38,6 +38,33 @@ int *tracecmd_add_id(int *list, int id, int len);
 #define FILE_VERSION_SECTIONS		7
 #define FILE_VERSION_COMPRESSION	7
 
+/*
+ * A recorder that compresses while recording runs in its own process, and the
+ * writer only sees the files it leaves behind.  It cannot report a failure, and
+ * may not get to run any cleanup at all, so two marker files next to the per
+ * CPU file carry that state:
+ *
+ *   <cpu file>.rawsize.error	Created before the first byte is compressed and
+ *				removed once the whole stream has been written.
+ *				If the writer finds it, the per CPU data is
+ *				unusable and the recording fails.
+ *
+ *   <cpu file>.rawsize		Written once the stream is complete, and holds
+ *				the u64 amount of raw ring buffer data that went
+ *				into it.  It tells the writer to copy the file as
+ *				is instead of compressing it, and gives it the
+ *				uncompressed size, which it cannot work out from
+ *				a file it does not decompress.
+ *
+ * The error marker comes first and is dropped only after the raw size has been
+ * written in full, so an incomplete stream can only be left marked as failed,
+ * never as complete.  The writer rejects the CPU data if the error marker is
+ * there, or if the raw size exists but cannot be read in full.  Neither file
+ * exists for a recording that was not compressed while recording.
+ */
+#define TRACE_CMD_RAW_SIZE_SUFFIX	".rawsize"
+#define TRACE_CMD_REC_ERROR_SUFFIX	".error"
+
 enum {
 	RINGBUF_TYPE_PADDING		= 29,
 	RINGBUF_TYPE_TIME_EXTEND	= 30,
@@ -364,6 +391,8 @@ struct tracecmd_recorder *tracecmd_create_recorder_maxkb(const char *file, int c
 struct tracecmd_recorder *tracecmd_create_buffer_recorder_fd(int fd, int cpu, unsigned flags, struct tracefs_instance *instance);
 struct tracecmd_recorder *tracecmd_create_buffer_recorder(const char *file, int cpu, unsigned flags, struct tracefs_instance *instance);
 struct tracecmd_recorder *tracecmd_create_buffer_recorder_maxkb(const char *file, int cpu, unsigned flags, struct tracefs_instance *instance, int maxkb);
+int tracecmd_recorder_set_compression(struct tracecmd_recorder *recorder,
+				      const char *compression);
 
 int tracecmd_start_recording(struct tracecmd_recorder *recorder, unsigned long sleep);
 int tracecmd_stop_recording(struct tracecmd_recorder *recorder);
@@ -553,6 +582,9 @@ struct tracecmd_compression *tracecmd_compress_alloc(const char *name, const cha
 						     struct tracecmd_msg_handle *msg_handle);
 void tracecmd_compress_destroy(struct tracecmd_compression *handle);
 int tracecmd_compress_block(struct tracecmd_compression *handle);
+int tracecmd_compress_stream_start(struct tracecmd_compression *handle);
+int tracecmd_compress_stream_block(struct tracecmd_compression *handle);
+int tracecmd_compress_stream_end(struct tracecmd_compression *handle);
 int tracecmd_uncompress_block(struct tracecmd_compression *handle);
 void tracecmd_compress_reset(struct tracecmd_compression *handle);
 ssize_t tracecmd_compress_buffer_read(struct tracecmd_compression *handle, char *dst, size_t len);

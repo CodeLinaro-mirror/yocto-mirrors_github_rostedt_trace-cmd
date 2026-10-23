@@ -140,6 +140,9 @@ struct event_list {
 
 struct tracecmd_event_list *listed_events;
 
+static bool stream_compression;
+static const char *recorder_compression;
+
 struct events {
 	struct events *sibling;
 	struct events *children;
@@ -207,6 +210,7 @@ struct common_record_context {
 	char *user;
 	const char *clock;
 	const char *compression;
+	bool stream_compression;
 	struct tsc_nsec tsc2nsec;
 	int data_flags;
 	int tsync_loop_interval;
@@ -594,6 +598,20 @@ static void put_temp_file(char *file)
 	free(file);
 }
 
+/* Remove the marker files that a recorder compressing its stream leaves behind */
+static void delete_compress_files(const char *cpu_file)
+{
+	char file[PATH_MAX];
+
+	snprintf(file, sizeof(file), "%s%s", cpu_file,
+		 TRACE_CMD_RAW_SIZE_SUFFIX);
+	unlink(file);
+
+	snprintf(file, sizeof(file), "%s%s%s", cpu_file,
+		 TRACE_CMD_RAW_SIZE_SUFFIX, TRACE_CMD_REC_ERROR_SUFFIX);
+	unlink(file);
+}
+
 static void delete_temp_file(struct buffer_instance *instance, int cpu)
 {
 	const char *output_file;
@@ -611,6 +629,7 @@ static void delete_temp_file(struct buffer_instance *instance, int cpu)
 	else
 		snprintf(file, PATH_MAX, "%s.cpu%d", output_file, cpu);
 	unlink(file);
+	delete_compress_files(file);
 }
 
 static int kill_thread_instance(int start, struct buffer_instance *instance)
@@ -3680,6 +3699,9 @@ static int create_recorder(struct buffer_instance *instance, int cpu,
 
 	if (!recorder)
 		die ("can't create recorder");
+	if (stream_compression &&
+	    tracecmd_recorder_set_compression(recorder, recorder_compression))
+		die("can't enable streaming compression");
 
 	if (type == TRACE_TYPE_EXTRACT) {
 		ret = tracecmd_flush_recording(recorder, true);
@@ -4294,6 +4316,30 @@ static void start_threads(enum trace_type type, struct common_record_context *ct
 	int i = 0;
 	int ret;
 
+	if (ctx->stream_compression) {
+		if (ctx->compression && !strcmp(ctx->compression, "none"))
+			die("--stream-compression requires compression support");
+		if (ctx->file_version && ctx->file_version < FILE_VERSION_COMPRESSION)
+			die("--stream-compression requires file version %d or newer",
+			    FILE_VERSION_COMPRESSION);
+		if (max_kb)
+			die("--stream-compression cannot be used with -m");
+		if (!ctx->compression)
+			ctx->compression = "any";
+		/*
+		 * The recorder reserves and later patches the chunk count in each
+		 * CPU temporary file.  Network, guest, agent and FIFO recorders
+		 * are not seekable, so silently enabling this mode there would
+		 * create an invalid compressed stream.
+		 */
+		for_all_instances(instance) {
+			if (host || is_guest(instance) || is_agent(instance) ||
+			    instance->client_ports || instance->use_fifos)
+				die("--stream-compression is supported only for local seekable CPU files");
+		}
+	}
+	stream_compression = ctx->stream_compression;
+	recorder_compression = ctx->compression;
 	for_all_instances(instance) {
 		/* Start the connection now to find out how many CPUs we need */
 		if (is_guest(instance))
@@ -4827,7 +4873,8 @@ static void record_data(struct common_record_context *ctx)
 		if (tracecmd_write_cmdlines(handle))
 			die("Writing cmdlines");
 
-		tracecmd_append_cpu_data(handle, local_cpu_count, temp_files);
+		if (tracecmd_append_cpu_data(handle, local_cpu_count, temp_files) < 0)
+			die("Writing CPU data");
 
 		for (i = 0; i < max_cpu_count; i++)
 			put_temp_file(temp_files[i]);
@@ -6036,6 +6083,7 @@ enum {
 	OPT_notimeout		= LONG_OPT(26),
 	OPT_daemonize		= LONG_OPT(27),
 	OPT_subbuf		= LONG_OPT(28),
+	OPT_stream_compression	= LONG_OPT(29),
 };
 
 void trace_stop(int argc, char **argv)
@@ -6509,6 +6557,7 @@ static void parse_record_options(int argc,
 			{"temp", required_argument, NULL, OPT_temp},
 			{"subbuf-size", required_argument, NULL, OPT_subbuf},
 			{"daemonize", no_argument, NULL, OPT_daemonize},
+			{"stream-compression", no_argument, NULL, OPT_stream_compression},
 			{NULL, 0, NULL, 0}
 		};
 
@@ -7021,6 +7070,14 @@ static void parse_record_options(int argc,
 			    !tracecmd_compress_is_supported(optarg, NULL))
 				die("Compression algorithm  %s is not supported", optarg);
 			ctx->compression = strdup(optarg);
+			break;
+		case OPT_stream_compression:
+			cmd_check_die(ctx, CMD_extract, *(argv+1), "--stream-compression");
+			cmd_check_die(ctx, CMD_start, *(argv+1), "--stream-compression");
+			cmd_check_die(ctx, CMD_set, *(argv+1), "--stream-compression");
+			cmd_check_die(ctx, CMD_stream, *(argv+1), "--stream-compression");
+			cmd_check_die(ctx, CMD_profile, *(argv+1), "--stream-compression");
+			ctx->stream_compression = true;
 			break;
 		case OPT_file_ver:
 			if (ctx->curr_cmd != CMD_record && ctx->curr_cmd != CMD_record_agent)

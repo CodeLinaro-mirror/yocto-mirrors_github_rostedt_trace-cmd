@@ -2707,6 +2707,7 @@ __hidden int tcmd_out_write_cpu_data(struct tracecmd_output *handle,
 	struct data_file_write *data_files = NULL;
 	tsize_t data_offs, offset;
 	unsigned long long endian8;
+	unsigned long long expect_size;
 	unsigned long long read_size;
 	int page_size;
 	char *clock;
@@ -2746,7 +2747,8 @@ __hidden int tcmd_out_write_cpu_data(struct tracecmd_output *handle,
 		goto out_free;
 
 	for (i = 0; i < cpus; i++) {
-		data_files[i].file_size = data[i].size;
+		data_files[i].file_size = data[i].precompressed ?
+			data[i].raw_size : data[i].size;
 		/*
 		 * Place 0 for the data offset and size, and save the offsets to
 		 * updated them with the correct data later.
@@ -2786,14 +2788,23 @@ __hidden int tcmd_out_write_cpu_data(struct tracecmd_output *handle,
 		if (data[i].size) {
 			if (lseek(data[i].fd, data[i].offset, SEEK_SET) == (off_t)-1)
 				goto out_free;
-			read_size = tcmd_out_copy_fd_compress(handle, data[i].fd,
-							      data[i].size, &data_files[i].write_size,
-							      page_size);
+			if (data[i].precompressed) {
+				read_size = copy_file_fd(handle, data[i].fd,
+							 data[i].size);
+				data_files[i].write_size = read_size;
+			} else {
+				read_size = tcmd_out_copy_fd_compress(handle, data[i].fd,
+								      data[i].size,
+								      &data_files[i].write_size,
+								      page_size);
+			}
 
-			if (read_size != data_files[i].file_size) {
+			expect_size = data[i].precompressed ?
+				data[i].size : data_files[i].file_size;
+			if (read_size != expect_size) {
 				errno = EINVAL;
 				tracecmd_warning("did not match size of %llu to %llu",
-						 read_size, data_files[i].file_size);
+						 read_size, expect_size);
 				goto out_free;
 			}
 		} else {
@@ -2818,12 +2829,14 @@ __hidden int tcmd_out_write_cpu_data(struct tracecmd_output *handle,
 				goto out_free;
 		}
 		if (!tracecmd_get_quiet(handle)) {
-			fprintf(stderr, "    %llu bytes in size",
-				(unsigned long long)data_files[i].write_size);
-			if (handle->compress)
-				fprintf(stderr, " (%llu uncompressed)",
+			if (handle->compress) {
+				fprintf(stderr, "    %llu bytes stored (%llu uncompressed)\n",
+					(unsigned long long)data_files[i].write_size,
 					(unsigned long long)data_files[i].file_size);
-			fprintf(stderr, "\n");
+			} else {
+				fprintf(stderr, "    %llu bytes in size\n",
+					(unsigned long long)data_files[i].write_size);
+			}
 		}
 	}
 
@@ -2869,6 +2882,12 @@ int tracecmd_write_cpu_data(struct tracecmd_output *handle,
 		return -1;
 
 	for (i = 0; i < cpus; i++) {
+		char *raw_size_file;
+		char *error_file;
+		unsigned long long raw_size;
+		bool failed;
+		int raw_fd;
+
 		ret = stat(cpu_data_files[i], &st);
 		if (ret < 0) {
 			tracecmd_warning("can not stat '%s'", cpu_data_files[i]);
@@ -2882,6 +2901,73 @@ int tracecmd_write_cpu_data(struct tracecmd_output *handle,
 
 		data[i].size = st.st_size;
 		data[i].offset = 0;
+		data[i].precompressed = false;
+		data[i].raw_size = 0;
+		if (asprintf(&raw_size_file, "%s%s", cpu_data_files[i],
+			     TRACE_CMD_RAW_SIZE_SUFFIX) < 0) {
+			close(data[i].fd);
+			errno = ENOMEM;
+			break;
+		}
+		if (asprintf(&error_file, "%s%s", raw_size_file,
+			     TRACE_CMD_REC_ERROR_SUFFIX) < 0) {
+			free(raw_size_file);
+			close(data[i].fd);
+			errno = ENOMEM;
+			break;
+		}
+		/*
+		 * A recorder that did not finish its compressed stream leaves
+		 * this marker behind.  The data cannot be used, and reading it
+		 * as raw ring buffer pages would pass the size check below and
+		 * store garbage.  Only a marker that is known not to exist may
+		 * be taken as a recording that went fine, so anything other
+		 * than ENOENT has to fail here as well.
+		 */
+		if (!access(error_file, F_OK))
+			failed = true;
+		else
+			failed = errno != ENOENT;
+		free(error_file);
+		if (failed) {
+			close(data[i].fd);
+			errno = EIO;
+			tracecmd_warning("CPU%d compressed recording failed", i);
+			free(raw_size_file);
+			break;
+		}
+		raw_fd = open(raw_size_file, O_RDONLY);
+		if (raw_fd < 0 && errno != ENOENT) {
+			close(data[i].fd);
+			errno = EIO;
+			tracecmd_warning("CPU%d raw size '%s' is unreadable",
+					 i, raw_size_file);
+			free(raw_size_file);
+			break;
+		}
+		if (raw_fd >= 0) {
+			ssize_t r;
+
+			r = read(raw_fd, &raw_size, sizeof(raw_size));
+			close(raw_fd);
+			/*
+			 * The error marker is cleared only after the raw size
+			 * has been written in full, so a short one means the
+			 * file was damaged afterwards.  The compressed data
+			 * must not be stored as raw ring buffer pages.
+			 */
+			if (r < 0 || (size_t)r != sizeof(raw_size)) {
+				close(data[i].fd);
+				errno = EIO;
+				tracecmd_warning("CPU%d raw size '%s' is unreadable",
+						 i, raw_size_file);
+				free(raw_size_file);
+				break;
+			}
+			data[i].precompressed = true;
+			data[i].raw_size = raw_size;
+		}
+		free(raw_size_file);
 		size += st.st_size;
 	}
 

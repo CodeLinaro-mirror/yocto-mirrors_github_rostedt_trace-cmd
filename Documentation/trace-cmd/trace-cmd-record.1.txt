@@ -432,6 +432,21 @@ OPTIONS
     'name' - the name of the desired compression algorithms. Available algorithms can be listed with
     trace-cmd list -c
 
+*--stream-compression*::
+    Compress the CPU trace data while recording instead of after the recording
+    has finished. This keeps the temporary files small, which helps when the
+    storage holding them is limited, and it avoids the compression pass over
+    the full trace data at the end of a recording.
+
+    Implies *--compression* 'any' if no algorithm was asked for, as the output
+    file holds the data that was compressed while recording.
+
+    Requires compression support and file version 7 or newer, so it cannot be
+    used with *--compression* 'none' or with *--file-version* 6. It is only
+    supported for local recordings writing to seekable CPU files, which rules
+    out network, guest, agent and FIFO recorders, and it cannot be combined
+    with *-m*.
+
 *--proxy* 'vsocket'::
     Use a vsocket proxy to reach the agent. Acts the same as *-A* (for an
     agent) but will send the proxy connection to the agent. It is expected to
