@@ -2876,7 +2876,7 @@ int tracecmd_write_cpu_data(struct tracecmd_output *handle,
 		}
 		data[i].fd = open(cpu_data_files[i], O_RDONLY);
 		if (data[i].fd < 0) {
-			tracecmd_warning("Can't read '%s'", data[i].fd);
+			tracecmd_warning("Can't read '%s'", cpu_data_files[i]);
 			break;
 		}
 
