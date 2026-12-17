@@ -805,6 +805,7 @@ static void tell_guests_to_stop(struct common_record_context *ctx)
 			if (!is_proxy(instance)) {
 				tracecmd_msg_wait_close_resp(instance->msg_handle);
 				tracecmd_msg_handle_close(instance->msg_handle);
+				instance->msg_handle = NULL;
 			}
 		}
 	}
@@ -4763,7 +4764,7 @@ static void record_data(struct common_record_context *ctx)
 
 		/* Allocate enough temp files to handle each instance */
 		for_all_instances(instance) {
-			if (instance->msg_handle)
+			if (is_guest(instance) || instance->msg_handle)
 				continue;
 			if (instance->cpu_count > max_cpu_count)
 				max_cpu_count = instance->cpu_count;
@@ -4806,6 +4807,7 @@ static void record_data(struct common_record_context *ctx)
 				tracecmd_msg_read_options(instance->msg_handle, handle);
 				tracecmd_msg_wait_close_resp(instance->msg_handle);
 				tracecmd_msg_handle_close(instance->msg_handle);
+				instance->msg_handle = NULL;
 			}
 		}
 
@@ -4824,7 +4826,7 @@ static void record_data(struct common_record_context *ctx)
 				int cpus = instance->cpu_count != local_cpu_count ?
 					instance->cpu_count : 0;
 
-				if (instance->msg_handle)
+				if (is_guest(instance) || instance->msg_handle)
 					continue;
 				tracecmd_add_buffer_info(handle,
 							tracefs_instance_get_name(instance->tracefs),
@@ -4886,7 +4888,7 @@ static void record_data(struct common_record_context *ctx)
 		if (buffers) {
 			i = 0;
 			for_each_instance(instance) {
-				if (instance->msg_handle)
+				if (is_guest(instance) || instance->msg_handle)
 					continue;
 				print_stat(instance);
 				append_buffer(handle, instance, temp_files);
