@@ -2927,7 +2927,7 @@ static void update_pid_event_filters(struct buffer_instance *instance)
 	update_event_filters(instance);
 }
 
-#define MASK_STR_MAX (TRACECMD_MAX_CPUS >> 3)
+#define MASK_STR_MAX (TRACECMD_MAX_CPUS >> 2)
 
 static char *alloc_mask_from_hex(struct buffer_instance *instance, const char *str)
 {
@@ -2935,26 +2935,26 @@ static char *alloc_mask_from_hex(struct buffer_instance *instance, const char *s
 
 	if (strcmp(str, "-1") == 0) {
 		/* set all CPUs */
-		int bytes = (instance->cpu_count + 7) / 8;
-		int last = instance->cpu_count % 8;
+		int nibbles = (instance->cpu_count + 3) / 4;
+		int last = (instance->cpu_count - 1) % 4 + 1;
 		int i;
 
 		cpumask = malloc(MASK_STR_MAX);
 		if (!cpumask)
 			die("can't allocate cpumask");
 
-		if (bytes > (MASK_STR_MAX-1)) {
+		if (nibbles > (MASK_STR_MAX-1)) {
 			warning("cpumask can't handle more than %i CPUS!",
 				TRACECMD_MAX_CPUS);
-			bytes = MASK_STR_MAX-1;
+			nibbles = MASK_STR_MAX-1;
 		}
 
 		sprintf(cpumask, "%x", (1 << last) - 1);
 
-		for (i = 1; i < bytes; i++)
+		for (i = 1; i < nibbles; i++)
 			cpumask[i] = 'f';
 
-		cpumask[i+1] = 0;
+		cpumask[nibbles] = 0;
 	} else {
 		cpumask = strdup(str);
 		if (!cpumask)
