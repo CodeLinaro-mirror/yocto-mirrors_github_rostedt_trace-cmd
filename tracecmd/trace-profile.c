@@ -465,9 +465,9 @@ find_and_update_start(struct task_data *task, struct event_data *event_data,
 static int match_task(struct trace_hash_item *item, void *data)
 {
 	struct task_data *task = task_from_item(item);
-	int pid = *(unsigned long *)data;
+	intptr_t pid = (intptr_t)data;
 
-	return task->pid == pid;
+	return (intptr_t)task->pid == pid;
 }
 
 static void init_task(struct handle_data *h, struct task_data *task)
@@ -506,7 +506,7 @@ find_task(struct handle_data *h, int pid)
 	unsigned long long key = trace_hash(pid);
 	struct trace_hash_item *item;
 	static struct task_data *last_task;
-	void *data = (unsigned long *)&pid;
+	void *data = (void *)(intptr_t)pid;
 
 	if (last_task && last_task->pid == pid)
 		return last_task;
