@@ -1262,6 +1262,10 @@ static int get_trace_req_args(char *buf, int length, int *argc, char ***argv)
 
 	memcpy(&nr_args, buf, sizeof(nr_args));
 	nr_args = ntohl(nr_args);
+	if (nr_args == 0) {
+		ret = -EINVAL;
+		goto out;
+	}
 	buf += sizeof(int);
 	length -= sizeof(int);
 
