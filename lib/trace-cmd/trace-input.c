@@ -4895,7 +4895,7 @@ struct hook_list *tracecmd_hooks(struct tracecmd_input *handle)
 	return handle->hooks;
 }
 
-static int init_metadata_strings(struct tracecmd_input *handle, int size)
+static int init_metadata_strings(struct tracecmd_input *handle, unsigned int size)
 {
 	char *tmp;
 
