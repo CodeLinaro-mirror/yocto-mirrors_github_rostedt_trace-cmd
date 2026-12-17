@@ -24,23 +24,23 @@ static int zlib_compress(void *ctx, const void *in, int in_bytes, void *out, int
 	switch (ret) {
 	case Z_OK:
 		if (obytes > INT_MAX) {
-			errno = -ERANGE;
+			errno = ERANGE;
 			break;
 		}
 		return obytes;
 	case Z_BUF_ERROR:
-		errno = -ENOBUFS;
+		errno = ENOBUFS;
 		break;
 	case Z_MEM_ERROR:
-		errno = -ENOMEM;
+		errno = ENOMEM;
 		break;
 	case Z_STREAM_ERROR:
-		errno = -EINVAL;
+		errno = EINVAL;
 		break;
 	case Z_ERRNO:
 		break;
 	default:
-		errno = -EFAULT;
+		errno = EFAULT;
 		break;
 	}
 
@@ -58,18 +58,18 @@ static int zlib_decompress(void *ctx, const void *in, int in_bytes, void *out, i
 	case Z_OK:
 		return obytes;
 	case Z_BUF_ERROR:
-		errno = -ENOBUFS;
+		errno = ENOBUFS;
 		break;
 	case Z_MEM_ERROR:
-		errno = -ENOMEM;
+		errno = ENOMEM;
 		break;
 	case Z_DATA_ERROR:
-		errno = -EINVAL;
+		errno = EINVAL;
 		break;
 	case Z_ERRNO:
 		break;
 	default:
-		errno = -EFAULT;
+		errno = EFAULT;
 		break;
 	}
 

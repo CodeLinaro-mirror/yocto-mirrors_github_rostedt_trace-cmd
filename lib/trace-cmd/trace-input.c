@@ -1913,7 +1913,7 @@ static int get_page(struct tracecmd_input *handle, int cpu,
 		return -1;
 
 	if (offset & (handle->page_size - 1)) {
-		errno = -EINVAL;
+		errno = EINVAL;
 		tracecmd_critical("bad page offset %llx", offset);
 		return -1;
 	}
@@ -1921,7 +1921,7 @@ static int get_page(struct tracecmd_input *handle, int cpu,
 	if (offset < handle->cpu_data[cpu].file_offset ||
 	    offset > handle->cpu_data[cpu].file_offset +
 	    handle->cpu_data[cpu].file_size) {
-		errno = -EINVAL;
+		errno = EINVAL;
 		tracecmd_critical("bad page offset %llx", offset);
 		return -1;
 	}
@@ -2268,7 +2268,7 @@ tracecmd_set_cpu_to_timestamp(struct tracecmd_input *handle, int cpu,
 	off_t start, end, next;
 
 	if (cpu < 0 || cpu >= handle->cpus) {
-		errno = -EINVAL;
+		errno = EINVAL;
 		return -1;
 	}
 

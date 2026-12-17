@@ -43,7 +43,7 @@ static int zstd_decompress(void *ctx, const void *in, int in_bytes, void *out, i
 
 	ret = ZSTD_decompressDCtx(context->ctx_d, out, out_bytes, in, in_bytes);
 	if (ZSTD_isError(ret)) {
-		errno = -EINVAL;
+		errno = EINVAL;
 		return -1;
 	}
 
