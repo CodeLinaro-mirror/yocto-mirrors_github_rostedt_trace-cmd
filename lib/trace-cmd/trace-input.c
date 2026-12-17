@@ -4217,6 +4217,10 @@ static int handle_options(struct tracecmd_input *handle)
 			break;
 		case TRACECMD_OPTION_HOOK:
 			hook = tracecmd_create_event_hook(buf);
+			if (!hook) {
+				ret = -EINVAL;
+				goto out;
+			}
 			hook->next = handle->hooks;
 			handle->hooks = hook;
 			break;
