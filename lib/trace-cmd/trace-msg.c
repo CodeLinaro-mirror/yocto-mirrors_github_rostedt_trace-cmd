@@ -1260,7 +1260,8 @@ static int get_trace_req_args(char *buf, int length, int *argc, char ***argv)
 		goto out;
 	}
 
-	nr_args = ntohl(*(unsigned int *)buf);
+	memcpy(&nr_args, buf, sizeof(nr_args));
+	nr_args = ntohl(nr_args);
 	buf += sizeof(int);
 	length -= sizeof(int);
 
@@ -1308,7 +1309,7 @@ static int msg_recv_trace_req_proxy(struct tracecmd_msg_handle *msg_handle,
 {
 	struct tracecmd_msg msg;
 	unsigned int param_id;
-	int param_length;
+	unsigned int param_length;
 	ssize_t buf_len;
 	char *p;
 	int ret;
@@ -1341,10 +1342,12 @@ static int msg_recv_trace_req_proxy(struct tracecmd_msg_handle *msg_handle,
 	*trace_id = ntohll(msg.trace_req.trace_id);
 	p = msg.buf;
 	while (buf_len > 2 * sizeof(int)) {
-		param_id = ntohl(*((unsigned int *)p));
+		memcpy(&param_id, p, sizeof(param_id));
+		param_id = ntohl(param_id);
 		p += sizeof(int);
 		buf_len -= sizeof(int);
-		param_length = ntohl(*((unsigned int *)p));
+		memcpy(&param_length, p, sizeof(param_length));
+		param_length = ntohl(param_length);
 		p += sizeof(int);
 		buf_len -= sizeof(int);
 		if (buf_len < param_length)
