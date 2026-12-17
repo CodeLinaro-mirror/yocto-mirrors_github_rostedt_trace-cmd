@@ -267,7 +267,8 @@ static void agent_handle(int sd, int nr_cpus, int page_size,
 		free(tsync_protos->names);
 		free(tsync_protos);
 	}
-	free(argv[0]);
+	if (argc > 0)
+		free(argv[0]);
 	free(argv);
 	free(ports);
 	free(fds);
