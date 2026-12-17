@@ -4023,6 +4023,11 @@ static int handle_buffer_option(struct tracecmd_input *handle,
 	if (id == TRACECMD_OPTION_BUFFER) {
 		if (save_read_number(handle->pevent, data, &size, &rsize, 4, &tmp))
 			return -1;
+		/* Make sure the page size is a sane value */
+		if (!tmp || tmp > INT_MAX || (tmp & (tmp - 1))) {
+			tracecmd_warning("Invalid page size %llu", tmp);
+			return -1;
+		}
 		buff->page_size = tmp;
 
 		if (save_read_number(handle->pevent, data, &size, &rsize, 4, &tmp))
@@ -5058,11 +5063,19 @@ struct tracecmd_input *tracecmd_alloc_fd(int fd, int flags)
 
 	tep_set_file_bigendian(handle->pevent, buf[0]);
 
-	do_read_check(handle, buf, 1);
+	if (do_read_check(handle, buf, 1))
+		goto failed_read;
 	handle->long_size = buf[0];
 	tep_set_long_size(handle->pevent, handle->long_size);
 
-	read4(handle, &page_size);
+	if (read4(handle, &page_size))
+		goto failed_read;
+	/* Make sure the page size is a sane value */
+	if (!page_size || page_size > INT_MAX ||
+	    (page_size & (page_size - 1))) {
+		tracecmd_warning("Invalid page size %u", page_size);
+		goto failed_read;
+	}
 	handle->page_size = page_size;
 	handle->next_offset = page_size;
 
