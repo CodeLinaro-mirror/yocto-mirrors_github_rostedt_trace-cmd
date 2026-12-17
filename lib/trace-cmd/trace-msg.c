@@ -1354,8 +1354,10 @@ static int msg_recv_trace_req_proxy(struct tracecmd_msg_handle *msg_handle,
 		param_length = ntohl(param_length);
 		p += sizeof(int);
 		buf_len -= sizeof(int);
-		if (buf_len < param_length)
-			break;
+		if (buf_len < param_length) {
+			ret = -EINVAL;
+			goto out;
+		}
 		ret = 0;
 		switch (param_id) {
 		case TRACE_REQUEST_ARGS:
@@ -1368,7 +1370,7 @@ static int msg_recv_trace_req_proxy(struct tracecmd_msg_handle *msg_handle,
 			break;
 		}
 		if (ret)
-			break;
+			goto out;
 		buf_len -= param_length;
 		p += param_length;
 	}
