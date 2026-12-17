@@ -2870,7 +2870,6 @@ int tracecmd_write_cpu_data(struct tracecmd_output *handle,
 {
 	struct cpu_data_source *data;
 	struct stat st;
-	int size = 0;
 	int ret;
 	int i;
 
@@ -2968,7 +2967,6 @@ int tracecmd_write_cpu_data(struct tracecmd_output *handle,
 			data[i].raw_size = raw_size;
 		}
 		free(raw_size_file);
-		size += st.st_size;
 	}
 
 	if (i < cpus)
