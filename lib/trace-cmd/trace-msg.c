@@ -370,7 +370,7 @@ static int msg_read_extra(int fd, struct tracecmd_msg *msg,
 		return -EINVAL;
 
 	cmd_size = ntohl(msg->hdr.cmd_size);
-	if (cmd_size < 0)
+	if (cmd_size < 0 || cmd_size > MSG_MAX_DATA_LEN)
 		return -EINVAL;
 
 	if (cmd_size > 0) {
