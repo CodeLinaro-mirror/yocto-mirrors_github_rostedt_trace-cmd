@@ -1072,6 +1072,7 @@ static int make_trace_req_protos(char **buf, int *size,
 {
 	int protos_size = 1;
 	size_t buf_size;
+	unsigned int tmp;
 	char **names;
 	char *nbuf;
 	char *p;
@@ -1090,9 +1091,11 @@ static int make_trace_req_protos(char **buf, int *size,
 	p = nbuf + *size;
 	memset(p, 0, buf_size);
 
-	*(unsigned int *)p = htonl(TRACE_REQUEST_TSYNC_PROTOS);
+	tmp = htonl(TRACE_REQUEST_TSYNC_PROTOS);
+	memcpy(p, &tmp, sizeof(tmp));
 	p += sizeof(int);
-	*(unsigned int *)p = htonl(protos_size);
+	tmp = htonl(protos_size);
+	memcpy(p, &tmp, sizeof(tmp));
 	p += sizeof(int);
 
 	names = protos->names;
