@@ -5372,6 +5372,8 @@ static int read_copy_data(struct tracecmd_input *in_handle,
 {
 	char *buf;
 
+	if (size > SIZE_MAX)
+		return -1;
 	buf = malloc(size);
 	if (!buf)
 		return -1;
