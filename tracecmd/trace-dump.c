@@ -572,7 +572,11 @@ static void dump_option_int(int fd, int size, char *desc)
 	int val;
 
 	do_print(OPTIONS, "\t\t[Option %s, %d bytes]\n", desc, size);
-	read_file_number(fd, &val, size);
+	if (size < 4)
+		die("option too small");
+	read_file_number(fd, &val, 4);
+	if (size > 4)
+		do_lseek(fd, size - 4, SEEK_CUR);
 	do_print(OPTIONS, "%d\n", val);
 }
 
@@ -581,7 +585,11 @@ static void dump_option_xlong(int fd, int size, char *desc)
 	long long val;
 
 	do_print(OPTIONS, "\t\t[Option %s, %d bytes]\n", desc, size);
-	read_file_number(fd, &val, size);
+	if (size < 8)
+		die("option too small");
+	read_file_number(fd, &val, 8);
+	if (size > 8)
+		do_lseek(fd, size - 8, SEEK_CUR);
 	do_print(OPTIONS, "0x%llX\n", val);
 }
 
