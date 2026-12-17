@@ -18,6 +18,8 @@
 #include "event-utils.h"
 
 #define TRACE_AGENT_DEFAULT_PORT	823
+/* Don't expect more than 32768 CPUS */
+#define TRACECMD_MAX_CPUS		0x8000
 
 #define DEFAULT_INPUT_FILE	"trace.dat"
 #define GUEST_PIPE_NAME		"trace-pipe-cpu"

@@ -2925,7 +2925,7 @@ static void update_pid_event_filters(struct buffer_instance *instance)
 	update_event_filters(instance);
 }
 
-#define MASK_STR_MAX 4096 /* Don't expect more than 32768 CPUS */
+#define MASK_STR_MAX (TRACECMD_MAX_CPUS >> 3)
 
 static char *alloc_mask_from_hex(struct buffer_instance *instance, const char *str)
 {
@@ -2942,7 +2942,8 @@ static char *alloc_mask_from_hex(struct buffer_instance *instance, const char *s
 			die("can't allocate cpumask");
 
 		if (bytes > (MASK_STR_MAX-1)) {
-			warning("cpumask can't handle more than 32768 CPUS!");
+			warning("cpumask can't handle more than %i CPUS!",
+				TRACECMD_MAX_CPUS);
 			bytes = MASK_STR_MAX-1;
 		}
 
