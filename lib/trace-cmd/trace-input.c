@@ -1466,7 +1466,12 @@ static void *read_zpage(struct tracecmd_input *handle, int cpu, off_t offset)
 	if (!chunk)
 		return NULL;
 
-	size = handle->page_size > chunk->size ? handle->page_size : chunk->size;
+	size = chunk->size;
+	if (size <= 0 || size % handle->page_size) {
+		tracecmd_critical("Invalid chunk size!");
+		return NULL;
+	}
+
 	map = malloc(size);
 	if (!map)
 		return NULL;
