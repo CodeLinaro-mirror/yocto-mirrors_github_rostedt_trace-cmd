@@ -603,12 +603,22 @@ static void dump_option_timeshift(int fd, int size)
 
 	/*
 	 * long long int (8 bytes) trace session ID
-	 * int (4 bytes) count of timestamp offsets.
-	 * long long array of size [count] of times,
+	 * int (4 bytes) protocol flags.
+	 * int (4 bytes) CPU count.
+	 * array of size [CPU count]:
+	 * [
+	 *  int (4 bytes) count of timestamp offsets.
+	 *  long long array of size [count] of times,
 	 *      when the offsets were calculated.
-	 * long long array of size [count] of timestamp offsets.
+	 *  long long array of size [count] of timestamp offsets.
+	 *  long long array of size [count] of timestamp scaling ratios.
+	 * ]
+	 * optional, array of size [CPU count]:
+	 * [
+	 *  long long array of size [count] of timestamp scaling fraction bits.
+	 * ]
 	 */
-	if (size < 12) {
+	if (size < 16) {
 		do_print(OPTIONS, "Broken time shift option, size %s", size);
 		return;
 	}
