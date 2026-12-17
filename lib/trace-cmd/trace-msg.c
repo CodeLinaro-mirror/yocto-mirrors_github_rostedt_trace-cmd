@@ -1247,7 +1247,7 @@ error:
 static int get_trace_req_args(char *buf, int length, int *argc, char ***argv)
 {
 	unsigned int nr_args;
-	char *p = NULL, *buf_end;
+	char *p = NULL, *args_buf = NULL, *buf_end;
 	char **args = NULL;
 	int ret;
 	int i;
@@ -1267,14 +1267,15 @@ static int get_trace_req_args(char *buf, int length, int *argc, char ***argv)
 		goto out;
 	}
 
-	p = malloc(length);
-	if (!p) {
+	args_buf = malloc(length);
+	if (!args_buf) {
 		ret = -ENOMEM;
 		goto out;
 	}
-	memcpy(p, buf, length);
+	memcpy(args_buf, buf, length);
 
-	buf_end = p + length;
+	p = args_buf;
+	buf_end = args_buf + length;
 	for (i = 0; i < nr_args; i++, p++) {
 		if (p >= buf_end) {
 			ret = -EINVAL;
@@ -1289,7 +1290,7 @@ static int get_trace_req_args(char *buf, int length, int *argc, char ***argv)
 	return 0;
 
 out:
-	free(p);
+	free(args_buf);
 	free(args);
 	return ret;
 
