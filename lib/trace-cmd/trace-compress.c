@@ -277,6 +277,10 @@ int tracecmd_uncompress_block(struct tracecmd_compression *handle)
 		return -1;
 
 	s_uncompressed = tep_read_number(handle->tep, buf, 4);
+
+	if (s_compressed > INT_MAX || s_uncompressed > INT_MAX)
+		return -1;
+
 	size = s_uncompressed > s_compressed ? s_uncompressed : s_compressed;
 
 	handle->buffer = malloc(size);
@@ -993,6 +997,9 @@ int tracecmd_uncompress_chunk(struct tracecmd_compression *handle,
 	if (lseek(handle->fd, chunk->zoffset + 8, SEEK_SET) == (off_t)-1)
 		return -1;
 
+	if (chunk->zsize > INT_MAX || chunk->size > INT_MAX)
+		goto out;
+
 	bytes_in = malloc(chunk->zsize);
 	if (!bytes_in)
 		return -1;
@@ -1065,6 +1072,10 @@ int tracecmd_uncompress_copy_to(struct tracecmd_compression *handle, int fd,
 
 		s_uncompressed = tep_read_number(handle->tep, buf, 4);
 		rsize += 4;
+
+		if (s_compressed > INT_MAX || s_uncompressed > INT_MAX)
+			break;
+
 		if (!bytes_in || size_in < s_compressed) {
 			tmp = realloc(bytes_in, s_compressed);
 			if (!tmp)
