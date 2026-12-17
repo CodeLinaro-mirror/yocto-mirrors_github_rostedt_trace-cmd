@@ -372,7 +372,7 @@ static ssize_t do_read_fd(int fd, void *data, size_t size)
 	return tot;
 }
 
-static inline int do_lseek(struct tracecmd_input *handle, int offset, int whence)
+static inline off_t do_lseek(struct tracecmd_input *handle, off_t offset, int whence)
 {
 	if (handle->read_compress)
 		return tracecmd_compress_lseek(handle->compress, offset, whence);

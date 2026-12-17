@@ -98,7 +98,7 @@ static int read_compressed(int fd, char *dst, int len)
 	return read_fd(fd, dst, len);
 }
 
-static int do_lseek(int fd, int offset, int whence)
+static off_t do_lseek(int fd, off_t offset, int whence)
 {
 	if (read_compress)
 		return tracecmd_compress_lseek(compress, offset, whence);
